@@ -2,7 +2,7 @@ import { getMapImage } from '@app/helper/maps';
 import { isMatchFreeForAll, teamRatio } from '@nex/data';
 import { appConfig } from '@nex/dataset';
 import { flatten, startCase, uniq } from 'lodash';
-import React, { Fragment } from 'react';
+import React, { Fragment, useState } from 'react';
 import { Platform, Pressable, TouchableOpacity, View } from 'react-native';
 import { Card } from '../card';
 import { Icon } from '../icon';
@@ -10,7 +10,7 @@ import { faBan, faCrown, faEye, faSkull } from '@fortawesome/sharp-solid-svg-ico
 import { Skeleton, SkeletonText } from '../skeleton';
 import { Text } from '../text';
 import { MatchProps } from '@app/components/match/match';
-import { ElapsedTimeOrDuration } from '@app/components/elapsed-time-or-duration';
+import { ElapsedTimeOrDuration, matchTimedOut } from '@app/components/elapsed-time-or-duration';
 import { Link } from 'expo-router';
 import { Image } from '@/src/components/uniwind/image';
 import { useBreakpoints } from '@app/hooks/use-breakpoints';
@@ -18,6 +18,7 @@ import MatchTeams from './match-teams';
 import { CustomFragment } from '../custom-fragment';
 import { getProfileIdFromHighlightedUsers } from '@app/utils/match';
 import { PressableLink } from '@app/components/pressable-link';
+import { MatchupModal } from './matchup-modal';
 
 export interface MatchCardProps extends MatchProps {
     clickable?: boolean;
@@ -61,8 +62,14 @@ export function MatchCard(props: MatchCardProps) {
     const { isMedium, isLarge } = useBreakpoints();
     const MapLinkComponent = linkMap ? Link : CustomFragment;
 
+    const [showMatchup, setShowMatchup] = useState(false);
+    const isOngoing = !!match.started && !match.finished && !match.abandoned && !matchTimedOut(match);
+    // Matchup info is a web-only, aoe2-only feature shown for live matches of a known player.
+    const showMatchupInfo = Platform.OS === 'web' && appConfig.game === 'aoe2' && user != null && isOngoing;
+
     return (
-        <PressableLink href={clickable ? (user ? `/players/${user}/matches/${match.matchId}` : `/matches/${match.matchId}`) : undefined}>
+        <View>
+            <PressableLink href={clickable ? (user ? `/players/${user}/matches/${match.matchId}` : `/matches/${match.matchId}`) : undefined}>
             <Card
                 className={clickable ? 'hover:bg-gray-50 hover:dark:bg-blue-800 transition-colors' : ''}
                 flat={flat}
@@ -131,7 +138,19 @@ export function MatchCard(props: MatchCardProps) {
                     </View>
                 )}
             </Card>
-        </PressableLink>
+            </PressableLink>
+
+            {showMatchupInfo && (
+                <View className="px-4 pb-1">
+                    <TouchableOpacity onPress={() => setShowMatchup(true)}>
+                        <Text variant="label" color="brand" className="underline">
+                            Matchup info
+                        </Text>
+                    </TouchableOpacity>
+                    <MatchupModal isVisible={showMatchup} onClose={() => setShowMatchup(false)} match={match} profileId={user!} />
+                </View>
+            )}
+        </View>
     );
 }
 
